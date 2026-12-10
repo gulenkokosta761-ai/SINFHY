@@ -30,6 +30,10 @@
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "both",
+        "installerHooks": "./installer-hooks.nsh"
       }
     }
   }
