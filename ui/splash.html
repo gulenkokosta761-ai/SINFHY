@@ -22,44 +22,85 @@
   .wrap { display: flex; flex-direction: column; align-items: center; z-index: 1; animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
   @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.96); } }
 
+  .logo-wrap { position: relative; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; }
+  .logo-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0 280deg, #7c3aed 320deg, #06b6d4 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+    animation: ringSpin 1.4s linear infinite;
+  }
+  @keyframes ringSpin { to { transform: rotate(360deg); } }
   .logo {
-    width: 84px; height: 84px; border-radius: 26px;
-    background: linear-gradient(135deg, #7c3aed 0%, #06b6d4 100%);
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 50px rgba(124,58,237,.5);
+    width: 76px; height: 76px; border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 40px rgba(124,58,237,.45);
     animation: breathe 2.2s ease-in-out infinite;
   }
-  @keyframes breathe { 50% { box-shadow: 0 0 80px rgba(6,182,212,.55); transform: scale(1.05); } }
-  .logo img { width: 46px; height: 46px; }
+  @keyframes breathe { 50% { box-shadow: 0 0 70px rgba(6,182,212,.5); transform: scale(1.04); } }
 
-  .name { margin-top: 18px; font-size: 24px; font-weight: 800; letter-spacing: 6px;
+  .name { margin-top: 16px; font-size: 23px; font-weight: 800; letter-spacing: 6px;
     background: linear-gradient(90deg, #c4b5fd, #67e8f9, #c4b5fd);
     background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
     animation: shine 2.4s linear infinite;
   }
   @keyframes shine { to { background-position: -200% 0; } }
 
-  .bar { margin-top: 26px; width: 220px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .bar { margin-top: 20px; width: 230px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
   .bar i { display: block; height: 100%; width: 40%; border-radius: 2px;
     background: linear-gradient(90deg, #7c3aed, #06b6d4);
-    animation: slide 1.3s ease-in-out infinite; }
+    animation: slide 1.2s ease-in-out infinite; }
   @keyframes slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(340%); } }
 
-  .hint { margin-top: 14px; font-size: 11.5px; color: var(--dim); letter-spacing: 1px; animation: fade 1.6s ease-in-out infinite alternate; }
-  @keyframes fade { to { opacity: .4; } }
+  .quote {
+    margin-top: 16px; width: 360px; height: 42px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 11.5px; font-style: italic; color: var(--dim); line-height: 1.45;
+    transition: opacity .35s;
+  }
+  .quote.fade { opacity: 0; }
 
-  .win { margin-top: 22px; display: flex; align-items: center; gap: 7px; color: var(--dim); font-size: 10.5px; letter-spacing: 1.5px; }
+  .win { margin-top: 6px; display: flex; align-items: center; gap: 7px; color: var(--dim); font-size: 10.5px; letter-spacing: 1.5px; }
   .win img { width: 15px; height: 15px; opacity: .85; }
 </style>
 </head>
 <body>
   <div class="orb orb1"></div><div class="orb orb2"></div>
   <div class="wrap">
-    <div class="logo"><img src="icons/power.png" alt=""></div>
+    <div class="logo-wrap">
+      <div class="logo-ring"></div>
+      <img class="logo" src="icons/logo.jpg" alt="">
+    </div>
     <div class="name">SINFHY</div>
     <div class="bar"><i></i></div>
-    <div class="hint">Загрузка ядра и профилей…</div>
+    <div class="quote" id="quote">«Приватность — это не паранойя. Это гигиена.»</div>
     <div class="win"><img src="icons/windows.png" alt="">WINDOWS</div>
   </div>
+<script>
+  const quotes = [
+    "«Приватность — это не паранойя. Это гигиена.»",
+    "«Кто читает ваши переписки, уже не гость в вашем доме.»",
+    "«Шифрование — самый честный способ молчать в толпе.»",
+    "«Ваши данные — ваша собственность. Не отдавайте ключи.»",
+    "«Безопасность — это процесс, а не галочка в настройках.»",
+    "«Тот, кто говорит „мне нечего скрывать“, просто не задумывался.»",
+    "«Лучший пароль — тот, который вы забыли, а система помнит.»",
+    "«Тишина в сети начинается с зашифрованного канала.»",
+    "«Свобода слова начинается со свободы читать незамеченным.»",
+    "«Метаданные расскажут о вас больше, чем вы сами.»",
+    "«Доверяй, но шифруй.»",
+    "«Приватность сегодня — норма, а не роскошь.»"
+  ];
+  let qi = 0;
+  const el = document.getElementById("quote");
+  setInterval(() => {
+    el.classList.add("fade");
+    setTimeout(() => {
+      qi = (qi + 1) % quotes.length;
+      el.textContent = quotes[qi];
+      el.classList.remove("fade");
+    }, 350);
+  }, 1200);
+</script>
 </body>
 </html>

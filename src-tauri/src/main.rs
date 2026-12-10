@@ -9,6 +9,7 @@ mod store;
 mod tray;
 
 use std::sync::Mutex;
+use tauri::Manager;
 
 fn main() {
     tauri::Builder::default()
@@ -32,7 +33,7 @@ fn main() {
             tray::create(app.handle())?;
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(1600));
+                std::thread::sleep(std::time::Duration::from_millis(3600));
                 if let Some(s) = handle.get_webview_window("splash") {
                     let _ = s.close();
                 }
