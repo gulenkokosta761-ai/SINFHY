@@ -9,7 +9,18 @@
 <body>
 <div id="app">
   <div id="titlebar" data-tauri-drag-region>
-    <div class="tb-logo" data-tauri-drag-region><span class="logo-mark"></span>SINFHY</div>
+    <div class="tb-brand" data-tauri-drag-region>
+      <svg class="tb-shield" width="20" height="20" viewBox="0 0 24 24">
+        <defs><linearGradient id="shg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/>
+        </linearGradient></defs>
+        <path d="M12 2l8 3v6.2c0 4.9-3.4 9-8 10.8-4.6-1.8-8-5.9-8-10.8V5l8-3z" fill="url(#shg)"/>
+        <path d="M9.2 11.8l2 2 3.8-4.3" fill="none" stroke="#0b0d12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="tb-name">SINFHY</span>
+      <span class="tb-version" id="tb-version">v…</span>
+    </div>
+    <div id="update-banner" class="hidden">Доступна новая версия — <a href="https://github.com/gulenkokosta761-ai/SINFHY/releases/latest" target="_blank">обновить</a></div>
     <div class="tb-space" data-tauri-drag-region></div>
     <button id="tb-menu" class="tb-btn" title="Свернуть список"><img src="icons/menu.png" alt=""></button>
     <button id="tb-settings" class="tb-btn" title="Настройки"><img src="icons/settings.png" alt=""></button>
@@ -38,6 +49,7 @@
     </aside>
 
     <section id="main">
+      <canvas id="planet"></canvas>
       <div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div>
       <div class="hero">
         <div class="power-wrap">
@@ -80,10 +92,25 @@
     </label>
     <label class="field row"><input id="set-auto" type="checkbox"><span>Автоподключение при запуске</span></label>
     <label class="field row"><input id="set-auto-free" type="checkbox"><span>Автопоиск бесплатных серверов, если список пуст</span></label>
+    <label class="field"><span>Режим прокси</span>
+      <select id="set-mode">
+        <option value="system">Системный прокси (весь браузер и программы)</option>
+        <option value="manual">Только приложение (не трогать систему)</option>
+      </select>
+    </label>
+    <label class="field row"><input id="set-fastest" type="checkbox"><span>Автовыбор самого быстрого сервера</span></label>
+    <div class="hint">Трафик за всё время: <b id="set-lifetime">—</b>. Файл настроек шифруется (DPAPI).</div>
+    <button id="btn-updates" class="chip" style="align-self:flex-start">Проверить обновления</button>
+    <div id="updates-result" class="hint"></div>
     <div class="hint">Ядро sing-box скачивается автоматически при первом подключении.</div>
     <div id="settings-error" class="modal-error"></div>
     <button id="settings-save" class="primary-btn">Сохранить</button>
     <div class="version" id="app-version"></div>
+    <div class="version links-row">
+      <a href="https://github.com/gulenkokosta761-ai/SINFHY" target="_blank">GitHub</a> ·
+      <a href="https://github.com/gulenkokosta761-ai/SINFHY/blob/main/TERMS.md" target="_blank">Соглашение</a> ·
+      <a href="https://github.com/gulenkokosta761-ai/SINFHY/blob/main/PRIVACY.md" target="_blank">Приватность</a>
+    </div>
   </div>
 </div>
 
@@ -93,6 +120,30 @@
     <div id="free-status" class="hint">Ищу публичные серверы сообщества…</div>
     <div id="free-list" class="free-list"></div>
     <button id="free-top" class="primary-btn" disabled>Добавить топ-10 быстрых</button>
+  </div>
+</div>
+
+<div id="tos" class="modal hidden">
+  <div class="modal-card tos-card">
+    <div class="modal-head">
+      <span style="display:flex;align-items:center;gap:8px">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 2l8 3v6.2c0 4.9-3.4 9-8 10.8-4.6-1.8-8-5.9-8-10.8V5l8-3z" fill="#22d3ee"/></svg>
+        Пользовательское соглашение
+      </span>
+    </div>
+    <div class="tos-text">
+      <p><b>1. Назначение.</b> SINFHY — клиент-платформа для VPN-соединений с открытым исходным кодом. Приложение само не предоставляет VPN-серверы: подключение происходит к серверам из ваших подписок либо к публичным серверам сообщества.</p>
+      <p><b>2. Ответственность.</b> Вы используете приложение на свой риск. Авторы не отвечают за доступность, скорость и безопасность сторонних серверов, включая бесплатные публичные.</p>
+      <p><b>3. Законность.</b> Вы обязуетесь использовать SINFHY только способами, не нарушающими законодательство вашей страны и права третьих лиц.</p>
+      <p><b>4. Данные.</b> Приложение не отправляет нам ваши данные: серверы, ключи и настройки хранятся только на вашем устройстве, файл настроек шифруется (DPAPI). Аналитики и телеметрии нет.</p>
+      <p><b>5. Бесплатные серверы.</b> Публичные серверы — общие, без гарантий. Не используйте их для передачи паролей, банковских и иных чувствительных данных.</p>
+      <p><b>6. Обновления.</b> Проверка обновлений выполняется только по вашему запросу через публичный API GitHub.</p>
+      <p>Полный текст: <a href="https://github.com/gulenkokosta761-ai/SINFHY/blob/main/TERMS.md" target="_blank">TERMS.md</a> · <a href="https://github.com/gulenkokosta761-ai/SINFHY/blob/main/PRIVACY.md" target="_blank">PRIVACY.md</a></p>
+    </div>
+    <div class="tos-actions">
+      <button id="tos-decline" class="act-btn">Отклонить</button>
+      <button id="tos-accept" class="primary-btn">Принимаю и продолжить</button>
+    </div>
   </div>
 </div>
 

@@ -45,6 +45,16 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+pub fn set_status(app: &AppHandle, running: bool) {
+    if let Some(tray) = app.tray_by_id("sinfhy-tray") {
+        let _ = tray.set_tooltip(if running {
+            Some("SINFHY — Подключено".to_string())
+        } else {
+            Some("SINFHY — Отключено".to_string())
+        });
+    }
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.show();

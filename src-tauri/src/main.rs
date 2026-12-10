@@ -3,6 +3,7 @@
 
 mod commands;
 mod coreman;
+mod dpapi;
 mod links;
 mod proxy;
 mod store;
@@ -20,6 +21,10 @@ fn main() {
             commands::add_link,
             commands::add_free_server,
             commands::free_search,
+            commands::toggle_pin,
+            commands::accept_tos,
+            commands::check_updates,
+            commands::window_ctrl,
             commands::delete_server,
             commands::set_active,
             commands::ping_server,
@@ -33,7 +38,7 @@ fn main() {
             tray::create(app.handle())?;
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(3600));
+                std::thread::sleep(std::time::Duration::from_millis(6600));
                 if let Some(s) = handle.get_webview_window("splash") {
                     let _ = s.close();
                 }

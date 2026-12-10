@@ -3,6 +3,7 @@ use crate::coreman;
 use crate::links;
 use crate::proxy;
 use crate::store::{self, Inner, Server};
+use crate::tray;
 use serde_json::{json, Value};
 use std::io::Read;
 use std::net::{SocketAddr, TcpStream};
@@ -11,6 +12,24 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 type S<'a> = State<'a, Mutex<Inner>>;
+
+#[tauri::command]
+pub fn window_ctrl(app: AppHandle, action: String) -> Result<(), String> {
+    let win = app.get_webview_window("main").ok_or("окно не найдено")?;
+    match action.as_str() {
+        "min" => win.minimize().map_err(|e| e.to_string()),
+        "max" => {
+            if win.is_maximized().unwrap_or(false) {
+                win.unmaximize()
+            } else {
+                win.maximize()
+            }
+            .map_err(|e| e.to_string())
+        }
+        "hide" => win.hide().map_err(|e| e.to_string()),
+        _ => Err("неизвестное действие".into()),
+    }
+}
 
 #[tauri::command]
 pub fn get_state(state: S) -> Value {
@@ -34,10 +53,53 @@ pub fn get_state(state: S) -> Value {
         "settings": inner.settings,
         "servers": servers,
         "active_id": inner.active_id,
+        "pinned": inner.pinned.iter().cloned().collect::<Vec<_>>(),
         "running": inner.running,
         "core_ready": coreman::core_ready(),
         "uptime_secs": inner.started.map(|t| t.elapsed().as_secs()).unwrap_or(0),
+        "lifetime_up": inner.lifetime_up,
+        "lifetime_down": inner.lifetime_down,
     })
+}
+
+#[tauri::command]
+pub fn toggle_pin(id: String, state: S) {
+    let mut inner = state.lock().unwrap();
+    if !inner.pinned.remove(&id) {
+        inner.pinned.insert(id);
+    }
+    store::save(&inner);
+}
+
+#[tauri::command]
+pub fn accept_tos(state: S) {
+    let mut inner = state.lock().unwrap();
+    inner.settings.tos_accepted = true;
+    store::save(&inner);
+}
+
+#[tauri::command]
+pub fn check_updates() -> Value {
+    let current = env!("CARGO_PKG_VERSION");
+    let client = match reqwest::blocking::Client::builder()
+        .user_agent("SINFHY/1.0")
+        .timeout(Duration::from_secs(8))
+        .build()
+    {
+        Ok(c) => c,
+        Err(_) => return json!({"has_update": false, "current": current}),
+    };
+    let resp = client
+        .get("https://api.github.com/repos/gulenkokosta761-ai/SINFHY/releases/latest")
+        .send();
+    if let Ok(resp) = resp {
+        if let Ok(v) = resp.json::<Value>() {
+            let latest = v["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
+            let has = !latest.is_empty() && latest != current;
+            return json!({"has_update": has, "current": current, "latest": latest, "url": v["html_url"].as_str().unwrap_or("")});
+        }
+    }
+    json!({"has_update": false, "current": current})
 }
 
 #[tauri::command]
@@ -145,15 +207,17 @@ fn push_server(inner: &mut Inner, link: links::ShareLink, name: String, source: 
 }
 
 const FREE_SOURCES: &[&str] = &[
-    "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/Splitted-By-Protocol/vless.txt",
-    "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/Splitted-By-Protocol/vmess.txt",
-    "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/vless.txt",
-    "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/trojan.txt",
+    "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/vless.txt",
+    "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/vmess.txt",
+    "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/trojan.txt",
+    "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity.txt",
+    "https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/v2ray/all_sub.txt",
+    "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/all/configs.txt",
 ];
 
-const FREE_MAX_PARSED: usize = 400;
-const FREE_MAX_PINGED: usize = 120;
-const FREE_PING_POOL: usize = 25;
+const FREE_MAX_PARSED: usize = 500;
+const FREE_MAX_PINGED: usize = 150;
+const FREE_PING_POOL: usize = 30;
 const FREE_PING_TIMEOUT_MS: u64 = 1500;
 
 type FreeEntry = (String, links::ShareLink, String);
@@ -164,19 +228,25 @@ pub fn free_search() -> Value {
         .iter()
         .map(|url| {
             let url = url.to_string();
-            std::thread::spawn(move || fetch_source_links(&url))
+            std::thread::spawn(move || (url.clone(), fetch_source_links(&url)))
         })
         .collect();
     let mut raw: Vec<FreeEntry> = Vec::new();
-    let mut sources_ok = 0;
+    let mut source_errors: Vec<Value> = Vec::new();
     for h in handles {
-        if let Ok(Ok(list)) = h.join() {
-            if !list.is_empty() {
-                sources_ok += 1;
-                raw.extend(list);
+        match h.join() {
+            Ok((url, Ok(list))) => {
+                if list.is_empty() {
+                    source_errors.push(json!({"source": short_source(&url), "error": "пустой список"}));
+                } else {
+                    raw.extend(list);
+                }
             }
+            Ok((url, Err(e))) => source_errors.push(json!({"source": short_source(&url), "error": e})),
+            Err(_) => {}
         }
     }
+    let sources_ok = FREE_SOURCES.len().saturating_sub(source_errors.len());
     let mut seen = std::collections::HashSet::new();
     raw.retain(|(link, _, _)| seen.insert(link.clone()));
     raw.truncate(FREE_MAX_PARSED);
@@ -241,7 +311,14 @@ pub fn free_search() -> Value {
             })
         })
         .collect();
-    json!({ "sources_ok": sources_ok, "found": found, "servers": servers })
+    json!({ "sources_ok": sources_ok, "sources_total": FREE_SOURCES.len(), "source_errors": source_errors, "found": found, "servers": servers })
+}
+
+fn short_source(url: &str) -> String {
+    url.split('/')
+        .nth(3)
+        .unwrap_or(url)
+        .to_string()
 }
 
 fn fetch_source_links(url: &str) -> Result<Vec<FreeEntry>, String> {
@@ -376,13 +453,24 @@ pub fn do_connect(app: &AppHandle) -> Result<(), String> {
             .clone()
             .or_else(|| inner.servers.first().map(|s| s.id.clone()))
             .ok_or("нет серверов — добавьте подписку или ссылку")?;
-        let server = inner
-            .servers
-            .iter()
-            .find(|s| s.id == id)
-            .cloned()
-            .ok_or("сервер не найден")?;
-        (id, server, inner.settings.clone())
+        let server = if inner.settings.auto_fastest {
+            let best = inner
+                .servers
+                .iter()
+                .filter_map(|s| inner.pings.get(&s.id).cloned().flatten().map(|p| (p, s)))
+                .min_by_key(|(p, _)| *p)
+                .map(|(_, s)| s.clone());
+            best.or_else(|| inner.servers.iter().find(|s| s.id == id).cloned())
+                .ok_or("сервер не найден")?
+        } else {
+            inner
+                .servers
+                .iter()
+                .find(|s| s.id == id)
+                .cloned()
+                .ok_or("сервер не найден")?
+        };
+        (server.id.clone(), server, inner.settings.clone())
     };
     if !coreman::core_ready() {
         let _ = app.emit("core-status", "downloading");
@@ -399,7 +487,9 @@ pub fn do_connect(app: &AppHandle) -> Result<(), String> {
         let _ = child.kill();
         return Err("ядро не открыло порт — проверьте сервер".into());
     }
-    proxy::set_proxy(settings.mixed_port)?;
+    if settings.proxy_mode == "system" {
+        proxy::set_proxy(settings.mixed_port)?;
+    }
     let mut inner = state.lock().unwrap();
     inner.child = Some(child);
     inner.running = true;
@@ -408,8 +498,42 @@ pub fn do_connect(app: &AppHandle) -> Result<(), String> {
     inner.total_up = 0;
     inner.total_down = 0;
     inner.last_sample = None;
+    inner.child_died = false;
     store::save(&inner);
+    drop(inner);
+    tray::set_status(app, true);
     let _ = app.emit("status-changed", true);
+
+    let watch_handle = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(1000));
+            let state = watch_handle.state::<Mutex<Inner>>();
+            let mut inner = state.lock().unwrap();
+            if !inner.running {
+                break;
+            }
+            match inner.child.as_mut().map(|c| c.try_wait()) {
+                Some(Ok(Some(_))) => {
+                    inner.child = None;
+                    inner.running = false;
+                    inner.started = None;
+                    inner.last_sample = None;
+                    if inner.settings.proxy_mode == "system" {
+                        proxy::clear_proxy();
+                    }
+                    inner.child_died = true;
+                    store::save(&inner);
+                    drop(inner);
+                    let _ = watch_handle.emit("status-changed", false);
+                    let _ = watch_handle.emit("core-status", "crashed");
+                    break;
+                }
+                Some(Ok(None)) => {}
+                _ => break,
+            }
+        }
+    });
     Ok(())
 }
 
@@ -421,11 +545,16 @@ pub fn do_disconnect(app: &AppHandle) -> Result<(), String> {
         let _ = child.wait();
     }
     if inner.running {
+        inner.lifetime_up += inner.total_up;
+        inner.lifetime_down += inner.total_down;
         inner.running = false;
         inner.started = None;
         inner.last_sample = None;
-        proxy::clear_proxy();
+        if inner.settings.proxy_mode == "system" {
+            proxy::clear_proxy();
+        }
         store::save(&inner);
+        tray::set_status(app, false);
         let _ = app.emit("status-changed", false);
     }
     Ok(())
@@ -486,6 +615,8 @@ pub fn save_settings(
     mixed_port: u16,
     auto_connect: bool,
     auto_free: bool,
+    auto_fastest: bool,
+    proxy_mode: String,
     theme: String,
     state: S,
 ) -> Result<(), String> {
@@ -495,11 +626,16 @@ pub fn save_settings(
     if !["dark", "light", "ocean"].contains(&theme.as_str()) {
         return Err("неизвестная тема".into());
     }
+    if !["system", "manual"].contains(&proxy_mode.as_str()) {
+        return Err("неизвестный режим прокси".into());
+    }
     let mut inner = state.lock().unwrap();
     let port_changed = inner.settings.mixed_port != mixed_port;
     inner.settings.mixed_port = mixed_port;
     inner.settings.auto_connect = auto_connect;
     inner.settings.auto_free = auto_free;
+    inner.settings.auto_fastest = auto_fastest;
+    inner.settings.proxy_mode = proxy_mode;
     inner.settings.theme = theme;
     store::save(&inner);
     drop(inner);

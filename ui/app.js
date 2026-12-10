@@ -76,6 +76,13 @@ function render() {
     graphSamples = [];
     drawGraph();
   }
+  if (hasTauri() && window.__TAURI__.app) {
+    window.__TAURI__.app.getVersion().then((v) => {
+      $("tb-version").textContent = "v" + v;
+      $("app-version").textContent = "SINFHY v" + v;
+    });
+    inv("check_updates").then((r) => { if (r && r.has_update) $("update-banner").classList.remove("hidden"); }).catch(() => {});
+  }
   renderServers();
 }
 
@@ -84,11 +91,14 @@ function visibleServers() {
   let list = state.servers.filter(
     (s) => !q || s.name.toLowerCase().includes(q) || s.host.toLowerCase().includes(q) || s.protocol.toLowerCase().includes(q)
   );
+  const pins = new Set(state.pinned || []);
+  list.sort((a, b) => (pins.has(b.id) ? 1 : 0) - (pins.has(a.id) ? 1 : 0));
   if (sortMode === "ping") {
     list = [...list].sort((a, b) => (a.ping ?? 99999) - (b.ping ?? 99999));
   } else if (sortMode === "name") {
     list = [...list].sort((a, b) => a.name.localeCompare(b.name));
   }
+  list.sort((a, b) => (pins.has(b.id) ? 1 : 0) - (pins.has(a.id) ? 1 : 0));
   return list;
 }
 
@@ -111,9 +121,10 @@ function renderServers() {
     card.style.animationDelay = Math.min(i * 0.03, 0.4) + "s";
     const ping = s.ping;
     const cls = ping == null ? "none" : ping < 150 ? "good" : ping < 400 ? "mid" : "bad";
+    const pinned = (state.pinned || []).includes(s.id);
     card.innerHTML = `
       <div class="srv-main">
-        <div class="srv-name">${escapeHtml(s.name)}</div>
+        <div class="srv-name"><span class="pin-star ${pinned ? "on" : ""}" data-id="${s.id}" title="Закрепить">${pinned ? "★" : "☆"}</span> ${escapeHtml(s.name)}</div>
         <div class="srv-sub"><span class="proto">${escapeHtml(s.protocol)}</span>${escapeHtml(s.host)}:${s.port}</div>
       </div>
       <div class="srv-side">
@@ -121,6 +132,12 @@ function renderServers() {
         <button class="del" data-id="${s.id}" title="Удалить">${X_SVG.replace('width="11" height="11"', 'width="9" height="9"')}</button>
       </div>`;
     card.addEventListener("click", async (e) => {
+      const star = e.target.closest(".pin-star");
+      if (star) {
+        try { await inv("toggle_pin", { id: star.dataset.id }); } catch (err) { toast(String(err)); }
+        refresh();
+        return;
+      }
       if (e.target.closest(".del")) {
         try { await inv("delete_server", { id: e.target.closest(".del").dataset.id }); } catch (err) { toast(String(err)); }
         refresh();
@@ -172,7 +189,117 @@ function drawGraph() {
   ctx.stroke();
 }
 
-/* ── actions ──────────────────────────────── */
+/* ── planet background ────────────────────── */
+(function planet() {
+  const canvas = $("planet");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0, dpr = 1;
+  const N = 420;
+  const pts = [];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 2;
+    const r = Math.sqrt(1 - y * y);
+    const th = i * 2.39996323;
+    pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+  }
+  const stars = Array.from({ length: 90 }, () => [Math.random(), Math.random(), Math.random() * 1.4 + 0.3]);
+  let rotY = 0, rotX = -0.25, velY = 0.0028, velX = 0;
+  let dragging = false, lastX = 0, lastY = 0;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  canvas.addEventListener("mousedown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    velY = (e.clientX - lastX) * 0.00016;
+    velX = (e.clientY - lastY) * 0.00016;
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener("mouseup", () => (dragging = false));
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (document.hidden || !W) return;
+    if (!dragging) {
+      velY += (0.0028 - velY) * 0.02;
+      velX *= 0.96;
+    }
+    rotY += velY;
+    rotX = Math.max(-1.1, Math.min(1.1, rotX + velX));
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(200,210,235,.5)";
+    for (const [sx, sy, sr] of stars) {
+      ctx.globalAlpha = 0.25 + sr * 0.2;
+      ctx.fillRect(sx * W, sy * H, sr, sr);
+    }
+    ctx.globalAlpha = 1;
+
+    const cx = W * 0.5, cy = H * 0.62;
+    const R = Math.min(W, H) * 0.42;
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+    for (const [x0, y0, z0] of pts) {
+      let x = x0 * cosY + z0 * sinY;
+      let z = -x0 * sinY + z0 * cosY;
+      let y = y0 * cosX - z * sinX;
+      z = y0 * sinX + z * cosX;
+      const persp = 1 / (1 + z * 0.35);
+      const px = cx + x * R * persp;
+      const py = cy - y * R * persp;
+      const depth = (z + 1) / 2;
+      const alpha = z > 0 ? 0.10 + depth * 0.30 : 0.05;
+      const size = z > 0 ? 1.1 + depth * 1.6 : 0.9;
+      const t = (y0 + 1) / 2;
+      ctx.fillStyle = `rgba(${Math.round(124 + t * 40)},${Math.round(100 + t * 90)},${Math.round(237 + t * -25)},${alpha})`;
+      ctx.beginPath();
+      ctx.arc(px, py, size, 0, 6.283);
+      ctx.fill();
+    }
+  }
+  frame();
+})();
+
+/* ── tos ──────────────────────────────────── */
+$("tos-accept").addEventListener("click", async () => {
+  try { await inv("accept_tos"); } catch (e) { /* ignore */ }
+  $("tos").classList.add("hidden");
+});
+$("tos-decline").addEventListener("click", () => {
+  if (hasTauri()) inv("window_ctrl", { action: "hide" }).catch(() => {});
+  $("tos").classList.add("hidden");
+});
+
+/* ── updates ──────────────────────────────── */
+$("btn-updates").addEventListener("click", async () => {
+  $("updates-result").textContent = "Проверяю…";
+  try {
+    const r = await inv("check_updates");
+    $("updates-result").textContent = r.has_update
+      ? `Доступна версия ${r.latest} (у вас ${r.current}).`
+      : `У вас последняя версия (${r.current}).`;
+    if (r.has_update) $("update-banner").classList.remove("hidden");
+  } catch (e) {
+    $("updates-result").textContent = "Не удалось проверить: " + String(e);
+  }
+});
+
+/* ── tos gate on init ─────────────────────── */
+async function gateTos() {
+  if (state && !state.settings.tos_accepted) {
+    $("tos").classList.remove("hidden");
+    return false;
+  }
+  return true;
+}
 $("btn-power").addEventListener("click", async () => {
   if (!hasTauri() || !state) { toast("Запустите приложение через SINFHY.exe"); return; }
   const ring = $("power-ring");
@@ -189,10 +316,10 @@ $("btn-power").addEventListener("click", async () => {
 $("tb-menu").addEventListener("click", () => $("sidebar").classList.toggle("collapsed"));
 
 if (hasTauri()) {
-  const win = window.__TAURI__.window ? window.__TAURI__.window.getCurrentWindow() : null;
-  $("tb-min").addEventListener("click", () => win && win.minimize());
-  $("tb-max").addEventListener("click", () => win && win.toggleMaximize());
-  $("tb-close").addEventListener("click", () => win && win.close());
+  const wctrl = (action) => inv("window_ctrl", { action }).catch(() => {});
+  $("tb-min").addEventListener("click", () => wctrl("min"));
+  $("tb-max").addEventListener("click", () => wctrl("max"));
+  $("tb-close").addEventListener("click", () => wctrl("hide"));
 }
 
 $("srv-search").addEventListener("input", () => state && renderServers());
@@ -254,7 +381,11 @@ $("tb-settings").addEventListener("click", () => {
   $("set-port").value = state.settings.mixed_port;
   $("set-auto").checked = state.settings.auto_connect;
   $("set-auto-free").checked = state.settings.auto_free;
+  $("set-fastest").checked = !!state.settings.auto_fastest;
+  $("set-mode").value = state.settings.proxy_mode || "system";
   $("set-theme").value = state.settings.theme || "dark";
+  $("set-lifetime").textContent = fmtBytes((state.lifetime_up || 0) + (state.lifetime_down || 0));
+  $("updates-result").textContent = "";
   $("settings-error").textContent = "";
   $("settings").classList.remove("hidden");
   if (hasTauri() && window.__TAURI__.app) {
@@ -268,6 +399,8 @@ $("settings-save").addEventListener("click", async () => {
       mixed_port: Number($("set-port").value),
       auto_connect: $("set-auto").checked,
       auto_free: $("set-auto-free").checked,
+      auto_fastest: $("set-fastest").checked,
+      proxy_mode: $("set-mode").value,
       theme: $("set-theme").value,
     });
     $("settings").classList.add("hidden");
@@ -289,9 +422,13 @@ async function openFree() {
   try {
     const res = await inv("free_search");
     freeResults = (res.servers || []).sort((a, b) => (a.ping ?? 99999) - (b.ping ?? 99999));
-    $("free-status").textContent =
-      `Найдено ${res.found} уникальных серверов, проверено ${freeResults.length} · источников: ${res.sources_ok}/4. ` +
-      "Публичные серверы — без гарантий, используйте на свой риск.";
+    let status = `Найдено ${res.found} уникальных серверов, проверено ${freeResults.length} · источников: ${res.sources_ok}/${res.sources_total}. `;
+    if (res.source_errors && res.source_errors.length) {
+      status += "Недоступны: " + res.source_errors.map((s) => s.source).join(", ") + ".";
+    } else {
+      status += "Публичные серверы — без гарантий, используйте на свой риск.";
+    }
+    $("free-status").textContent = status;
     renderFree();
   } catch (e) {
     $("free-list").innerHTML = "";
@@ -387,6 +524,7 @@ listen("core-status", (e) => {
     return;
   }
   await refresh();
+  if (!(await gateTos())) return;
   if (state && state.settings.auto_connect && !state.running && state.servers.length) {
     try { await inv("connect"); } catch (e) { toast(String(e).replace(/^Error:\s*/i, "")); }
     refresh();

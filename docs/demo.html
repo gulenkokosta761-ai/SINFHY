@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>SINFHY — видео-презентация</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: #0b0d12; color: #e8ebf2; font-family: "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+  .slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 60px 80px; opacity: 0; transition: opacity .8s; }
+  .slide.active { opacity: 1; }
+  .slide .num { position: absolute; top: 26px; left: 34px; color: #3a4152; font-size: 13px; letter-spacing: 2px; }
+  .orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; pointer-events: none; }
+  .orb1 { width: 420px; height: 420px; background: rgba(124,58,237,.3); top: -120px; left: -80px; animation: drift 8s ease-in-out infinite alternate; }
+  .orb2 { width: 380px; height: 380px; background: rgba(6,182,212,.25); bottom: -120px; right: -60px; animation: drift 10s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { to { transform: translate(60px, 40px) scale(1.15); } }
+
+  h1 { font-size: 64px; font-weight: 800; letter-spacing: 10px;
+    background: linear-gradient(90deg, #c4b5fd, #67e8f9, #c4b5fd); background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 3s linear infinite; }
+  @keyframes shine { to { background-position: -200% 0; } }
+  .sub { color: #8a92a6; font-size: 20px; margin-top: 18px; max-width: 700px; line-height: 1.6; }
+  h2 { font-size: 44px; font-weight: 700; margin-bottom: 26px; }
+  h2 em { font-style: normal; background: linear-gradient(90deg, #a78bfa, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .big { font-size: 22px; color: #c8cfdd; max-width: 760px; line-height: 1.7; }
+  .k { color: #67e8f9; font-weight: 600; }
+  .cards { display: flex; gap: 18px; margin-top: 34px; flex-wrap: wrap; justify-content: center; }
+  .card { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
+    padding: 22px 26px; width: 250px; text-align: left; animation: up .7s cubic-bezier(.2,.8,.2,1) both; }
+  .card:nth-child(2) { animation-delay: .15s; } .card:nth-child(3) { animation-delay: .3s; }
+  @keyframes up { from { opacity: 0; transform: translateY(24px); } }
+  .card h3 { font-size: 15px; color: #c4b5fd; margin-bottom: 8px; }
+  .card p { color: #8a92a6; font-size: 13px; line-height: 1.5; }
+  .btn { display: inline-block; margin-top: 30px; padding: 15px 40px; border-radius: 14px; text-decoration: none;
+    background: linear-gradient(135deg, #7c3aed, #06b6d4); color: #fff; font-weight: 700; font-size: 17px; }
+  .bar { position: absolute; bottom: 0; left: 0; height: 4px; background: linear-gradient(90deg, #7c3aed, #06b6d4);
+    width: 0%; transition: width linear; }
+  .hint { position: absolute; bottom: 18px; right: 30px; color: #3a4152; font-size: 12px; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+  <div class="orb orb1"></div><div class="orb orb2"></div>
+  <div class="bar" id="bar"></div>
+  <div class="hint">клик — дальше · кнопки «выступление» в VIDEO_SCRIPT.md</div>
+
+  <section class="slide" data-dur="6">
+    <div class="num">01 / 09</div>
+    <h1>SINFHY</h1>
+    <p class="sub">Приватная платформа для VPN. Быстрый, открытый, без рекламы и слежки.<br>Рассказываем всё — за две минуты.</p>
+  </section>
+
+  <section class="slide" data-dur="9">
+    <div class="num">02 / 09</div>
+    <h2>Что такое <em>SINFHY</em></h2>
+    <p class="big">Впн-клиент для Windows на ядре <span class="k">sing-box</span>. Открытый исходный код,
+    поддержка <span class="k">VLESS + Reality</span>, VMess, Trojan и Shadowsocks.
+    Файл настроек зашифрован, телеметрии нет — приложение ничего о вас не отправляет.</p>
+  </section>
+
+  <section class="slide" data-dur="9">
+    <div class="num">03 / 09</div>
+    <h2>Скачал — и <em>работает</em></h2>
+    <p class="big">Установщик <span class="k">exe</span> с выбором ярлыков или портативная версия без установки.
+    Ядро скачивается автоматически. При первом запуске — соглашение, сплэш-экран
+    с цитатами о приватности, и вы на главном экране.</p>
+  </section>
+
+  <section class="slide" data-dur="10">
+    <div class="num">04 / 09</div>
+    <h2>⚡ Бесплатные серверы — <em>сам</em></h2>
+    <p class="big">Кнопка Free тянет <span class="k">6 публичных агрегаторов</span>, парсит до 500 ссылок,
+    убирает дубли, пингует 150 серверов и показывает лучшие. Топ-10 — одним кликом.
+    Автопоиск включается сам, если список пуст.</p>
+  </section>
+
+  <section class="slide" data-dur="9">
+    <div class="num">05 / 09</div>
+    <h2>Живая <em>статистика</em></h2>
+    <p class="big">График трафика в реальном времени, скорость приёма и отдачи, счётчик сессии
+    и аптайм. Планета из точек на фоне — крутится сама, а можно <span class="k">вращать мышкой</span>.</p>
+  </section>
+
+  <section class="slide" data-dur="9">
+    <div class="num">06 / 09</div>
+    <h2>Умные <em>механики</em></h2>
+    <div class="cards">
+      <div class="card"><h3>Автовыбор быстрого</h3><p>Подключение к серверу с лучшим пингом — автоматически.</p></div>
+      <div class="card"><h3>Сторож ядра</h3><p>Ядро упало? Приложение заметит и вернёт вас в строй.</p></div>
+      <div class="card"><h3>Избранные</h3><p>Закрепляйте ★ любимые серверы наверх списка.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-dur="8">
+    <div class="num">07 / 09</div>
+    <h2>Три темы, <em>трей, апдейты</em></h2>
+    <p class="big">Тёмная, светлая и «океан». Сворачивание в трей со статусом в подсказке,
+    проверка обновлений одним нажатием, щит и версия в углу окна.</p>
+  </section>
+
+  <section class="slide" data-dur="9">
+    <div class="num">08 / 09</div>
+    <h2>Честно про <em>безопасность</em></h2>
+    <p class="big">Соглашение принимается при первом запуске. Политики —
+    <span class="k">TERMS</span>, <span class="k">PRIVACY</span>, <span class="k">SECURITY</span> — открыты в репозитории.
+    Бесплатные серверы — общие: для важного используйте свой сервер.</p>
+  </section>
+
+  <section class="slide" data-dur="8">
+    <div class="num">09 / 09</div>
+    <h2>Скачать <em>бесплатно</em></h2>
+    <p class="big">Windows — сейчас. Linux (deb/AppImage) — сейчас. Android и iOS — в разработке.</p>
+    <a class="btn" href="https://github.com/gulenkokosta761-ai/SINFHY/releases/latest">github.com/gulenkokosta761-ai/SINFHY</a>
+  </section>
+
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  const bar = document.getElementById("bar");
+  let i = 0, timer = null;
+  function show(n) {
+    slides.forEach((s, j) => s.classList.toggle("active", j === n));
+    const dur = +slides[n].dataset.dur * 1000;
+    bar.style.transition = "none"; bar.style.width = "0%";
+    void bar.offsetWidth;
+    bar.style.transition = `width ${dur}ms linear`; bar.style.width = "100%";
+    clearTimeout(timer);
+    timer = setTimeout(() => show((n + 1) % slides.length), dur);
+  }
+  document.body.addEventListener("click", () => show((i = (i + 1) % slides.length)));
+  show(0);
+</script>
+</body>
+</html>
