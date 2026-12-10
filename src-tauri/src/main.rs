@@ -30,11 +30,24 @@ fn main() {
         ])
         .setup(|app| {
             tray::create(app.handle())?;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1600));
+                if let Some(s) = handle.get_webview_window("splash") {
+                    let _ = s.close();
+                }
+                if let Some(m) = handle.get_webview_window("main") {
+                    let _ = m.show();
+                    let _ = m.set_focus();
+                }
+            });
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
+                if window.label() == "main" {
+                    api.prevent_close();
+                }
                 let _ = window.hide();
             }
         })
