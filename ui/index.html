@@ -23,6 +23,7 @@
     <div id="update-banner" class="hidden">Доступна новая версия — <a href="https://github.com/gulenkokosta761-ai/SINFHY/releases/latest" target="_blank">обновить</a></div>
     <div class="tb-space" data-tauri-drag-region></div>
     <button id="tb-menu" class="tb-btn" title="Свернуть список"><img src="icons/menu.png" alt=""></button>
+    <button id="tb-ads" class="tb-btn" title="Акции и объявления">📣</button>
     <button id="tb-settings" class="tb-btn" title="Настройки"><img src="icons/settings.png" alt=""></button>
     <div class="tb-sep"></div>
     <button id="tb-min" class="tb-btn" title="Свернуть"><svg width="10" height="10" viewBox="0 0 10 10"><rect y="4.5" width="10" height="1" fill="currentColor"/></svg></button>
@@ -144,6 +145,20 @@
       <button id="tos-decline" class="act-btn">Отклонить</button>
       <button id="tos-accept" class="primary-btn">Принимаю и продолжить</button>
     </div>
+  </div>
+</div>
+
+<div id="ads" class="modal hidden">
+  <div class="modal-card ads-card">
+    <div class="modal-head"><span>Акции и объявления</span><button id="ads-close" class="icon-btn"><svg width="11" height="11" viewBox="0 0 84 84"><path fill="currentColor" d="M42,0C18.803,0,0,18.807,0,42c0,23.197,18.803,42,42,42c23.193,0,42-18.803,42-42C84,18.807,65.193,0,42,0z M50.643,42l15.303,15.302l-8.643,8.642L42.002,50.643L26.699,65.944l-8.641-8.642L33.359,42l-15.3-15.298l8.641-8.646L42,33.357l15.301-15.299l8.643,8.641L50.643,42z"/></svg></button></div>
+    <div class="hint">Реклама показывается <b>только по выбранным категориям</b>. Ничего не выбрано — не показывается ничего. В приложении нет трекеров.</div>
+    <div class="ads-cats">
+      <label class="cat-chip"><input type="checkbox" data-cat="vpn"><span>VPN-провайдеры и хостеры</span></label>
+      <label class="cat-chip"><input type="checkbox" data-cat="sinfhy"><span>Новости SINFHY</span></label>
+      <label class="cat-chip"><input type="checkbox" data-cat="partners"><span>Скидки партнёров</span></label>
+    </div>
+    <div id="ads-list" class="ads-list"></div>
+    <button id="ads-apply" class="primary-btn">Применить и обновить</button>
   </div>
 </div>
 

@@ -609,6 +609,43 @@ fn fetch_traffic_rate() -> Option<(u64, u64)> {
     Some((v["up"].as_u64().unwrap_or(0), v["down"].as_u64().unwrap_or(0)))
 }
 
+const ADS_URL: &str = "https://raw.githubusercontent.com/gulenkokosta761-ai/SINFHY/main/docs/ads.json";
+pub const ADS_CATEGORIES: &[&str] = &["vpn", "sinfhy", "partners"];
+
+#[tauri::command]
+pub fn fetch_ads(state: S) -> Result<Value, String> {
+    let optin: Vec<String> = state.lock().unwrap().settings.ads_optin.clone();
+    if optin.is_empty() {
+        return Ok(json!({"enabled": false, "items": []}));
+    }
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("SINFHY/1.0")
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let text = client
+        .get(ADS_URL)
+        .send()
+        .map_err(|e| format!("не удалось загрузить объявления: {e}"))?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .text()
+        .map_err(|e| e.to_string())?;
+    let all: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let items: Vec<Value> = all
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter(|it| {
+                    optin.contains(&it["category"].as_str().unwrap_or("").to_string())
+                })
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(json!({"enabled": true, "items": items}))
+}
+
 #[tauri::command]
 pub fn save_settings(
     app: AppHandle,
@@ -618,6 +655,7 @@ pub fn save_settings(
     auto_fastest: bool,
     proxy_mode: String,
     theme: String,
+    ads_optin: Vec<String>,
     state: S,
 ) -> Result<(), String> {
     if !(1024..=65535).contains(&mixed_port) {
@@ -629,6 +667,11 @@ pub fn save_settings(
     if !["system", "manual"].contains(&proxy_mode.as_str()) {
         return Err("неизвестный режим прокси".into());
     }
+    for c in &ads_optin {
+        if !ADS_CATEGORIES.contains(&c.as_str()) {
+            return Err(format!("неизвестная категория объявлений: {c}"));
+        }
+    }
     let mut inner = state.lock().unwrap();
     let port_changed = inner.settings.mixed_port != mixed_port;
     inner.settings.mixed_port = mixed_port;
@@ -637,6 +680,7 @@ pub fn save_settings(
     inner.settings.auto_fastest = auto_fastest;
     inner.settings.proxy_mode = proxy_mode;
     inner.settings.theme = theme;
+    inner.settings.ads_optin = ads_optin;
     store::save(&inner);
     drop(inner);
     if port_changed {

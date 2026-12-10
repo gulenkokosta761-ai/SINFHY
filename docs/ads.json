@@ -1,0 +1,26 @@
+[
+  {
+    "id": "sinfhy-v1-2-0",
+    "category": "sinfhy",
+    "title": "SINFHY v1.2.0 — планета, шифрование настроек, сторож ядра",
+    "text": "Обновление уже в релизах: вращаемая планета на фоне, DPAPI-шифрование файла настроек, автовыбор быстрейшего сервера и Linux-сборки.",
+    "image": "https://raw.githubusercontent.com/gulenkokosta761-ai/SINFHY/main/docs/img/banner1.png",
+    "url": "https://github.com/gulenkokosta761-ai/SINFHY/releases/latest"
+  },
+  {
+    "id": "sinfhy-video",
+    "category": "sinfhy",
+    "title": "Видео-презентация SINFHY",
+    "text": "Двухминутный рассказ обо всех возможностях: смотрите demo.html на сайте или читайте сценарий для записи обзора.",
+    "image": "https://raw.githubusercontent.com/gulenkokosta761-ai/SINFHY/main/docs/img/banner2.png",
+    "url": "https://github.com/gulenkokosta761-ai/SINFHY/blob/main/VIDEO_SCRIPT.md"
+  },
+  {
+    "id": "vpn-hosters-example",
+    "category": "vpn",
+    "title": "Место для акции впн-провайдера",
+    "text": "Это пример объявления категории «VPN». Размещение — только после согласия пользователя в настройках. Провайдеры: откройте issue в репозитории, чтобы попасть в ленту.",
+    "image": "",
+    "url": "https://github.com/gulenkokosta761-ai/SINFHY/issues"
+  }
+]

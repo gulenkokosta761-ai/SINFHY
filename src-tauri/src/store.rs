@@ -22,6 +22,8 @@ pub struct Settings {
     pub auto_fastest: bool,
     #[serde(default)]
     pub tos_accepted: bool,
+    #[serde(default)]
+    pub ads_optin: Vec<String>,
 }
 
 fn default_theme() -> String {
@@ -44,6 +46,7 @@ impl Default for Settings {
             proxy_mode: default_proxy_mode(),
             auto_fastest: false,
             tos_accepted: false,
+            ads_optin: Vec::new(),
         }
     }
 }

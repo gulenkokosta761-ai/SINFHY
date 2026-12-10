@@ -341,6 +341,28 @@ body {
 .pin-star:hover { transform: scale(1.2); }
 .pin-star.on { color: var(--mid); text-shadow: 0 0 8px rgba(251,191,36,.4); }
 
+/* ── ads ──────────────────────────────────── */
+.ads-card { width: 440px; }
+.ads-cats { display: flex; flex-direction: column; gap: 7px; }
+.cat-chip {
+  display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px;
+  transition: border-color .15s;
+}
+.cat-chip:hover { border-color: rgba(255,255,255,.22); }
+.cat-chip input { accent-color: var(--accent); width: 15px; height: 15px; }
+.ads-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.ads-list::-webkit-scrollbar { width: 6px; }
+.ads-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 3px; }
+.ad-item { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); animation: cardIn .3s both; }
+.ad-item img { width: 100%; display: block; max-height: 150px; object-fit: cover; }
+.ad-item .ad-body { padding: 12px 14px; }
+.ad-item h4 { font-size: 13.5px; margin-bottom: 5px; }
+.ad-item p { color: var(--dim); font-size: 12px; line-height: 1.5; margin-bottom: 8px; }
+.ad-item a { color: var(--accent2); font-size: 12px; text-decoration: none; }
+.ad-item a:hover { text-decoration: underline; }
+.ads-empty { text-align: center; color: var(--dim); padding: 20px; font-size: 12.5px; line-height: 1.6; }
+
 /* ── free list ────────────────────────────── */
 .free-card { width: 420px; }
 

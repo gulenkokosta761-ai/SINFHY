@@ -268,6 +268,66 @@ function drawGraph() {
   frame();
 })();
 
+/* ── ads (opt-in by category) ─────────────── */
+$("tb-ads").addEventListener("click", () => {
+  if (!state) return;
+  const optin = state.settings.ads_optin || [];
+  document.querySelectorAll(".cat-chip input").forEach((c) => {
+    c.checked = optin.includes(c.dataset.cat);
+  });
+  $("ads").classList.remove("hidden");
+  loadAds();
+});
+$("ads-close").addEventListener("click", () => $("ads").classList.add("hidden"));
+$("ads-apply").addEventListener("click", async () => {
+  const cats = [...document.querySelectorAll(".cat-chip input:checked")].map((c) => c.dataset.cat);
+  try {
+    await inv("save_settings", {
+      mixed_port: state.settings.mixed_port,
+      auto_connect: state.settings.auto_connect,
+      auto_free: state.settings.auto_free,
+      auto_fastest: !!state.settings.auto_fastest,
+      proxy_mode: state.settings.proxy_mode || "system",
+      theme: state.settings.theme || "dark",
+      ads_optin: cats,
+    });
+    toast(cats.length ? `Реклама включена для категорий: ${cats.join(", ")}` : "Реклама полностью отключена");
+    loadAds();
+    refresh();
+  } catch (e) {
+    toast(String(e).replace(/^Error:\s*/i, ""));
+  }
+});
+
+async function loadAds() {
+  const list = $("ads-list");
+  list.innerHTML = '<div class="ads-empty">Загрузка…</div>';
+  try {
+    const res = await inv("fetch_ads");
+    if (!res.enabled || !res.items.length) {
+      list.innerHTML =
+        '<div class="ads-empty">Объявлений нет.<br>Выберите категории выше и нажмите «Применить» —<br>пока ничего не выбрано, реклама не показывается.</div>';
+      return;
+    }
+    list.innerHTML = "";
+    res.items.forEach((ad, i) => {
+      const el = document.createElement("div");
+      el.className = "ad-item";
+      el.style.animationDelay = i * 0.06 + "s";
+      el.innerHTML = `
+        ${ad.image ? `<img src="${escapeHtml(ad.image)}" alt="">` : ""}
+        <div class="ad-body">
+          <h4>${escapeHtml(ad.title || "")}</h4>
+          <p>${escapeHtml(ad.text || "")}</p>
+          ${ad.url ? `<a href="${escapeHtml(ad.url)}" target="_blank">Перейти →</a>` : ""}
+        </div>`;
+      list.appendChild(el);
+    });
+  } catch (e) {
+    list.innerHTML = '<div class="ads-empty">Не удалось загрузить: ' + escapeHtml(String(e)) + "</div>";
+  }
+}
+
 /* ── tos ──────────────────────────────────── */
 $("tos-accept").addEventListener("click", async () => {
   try { await inv("accept_tos"); } catch (e) { /* ignore */ }

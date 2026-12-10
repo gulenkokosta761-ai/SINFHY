@@ -25,6 +25,7 @@ fn main() {
             commands::accept_tos,
             commands::check_updates,
             commands::window_ctrl,
+            commands::fetch_ads,
             commands::delete_server,
             commands::set_active,
             commands::ping_server,
