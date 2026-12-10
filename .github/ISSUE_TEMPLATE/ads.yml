@@ -1,0 +1,37 @@
+name: "📣 Заявка на рекламу"
+description: "Хочу баннер / текстовый блок в приложении SINFHY"
+title: "[Ads] <название вашей компании/проекта>"
+labels: ["ads"]
+body:
+  - type: dropdown
+    id: format
+    attributes:
+      label: Формат
+      options:
+        - "Баннер в ленте «Акции» — 500 ₽ / неделя"
+        - "Текстовый блок — 300 ₽ / неделя"
+        - "Баннер на сайте-лендинге — 1000 ₽ / неделя"
+        - "Бесплатно (первые 10 партнёров, 2 недели)"
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Ссылка для перехода
+      placeholder: "https://…"
+    validations:
+      required: true
+  - type: textarea
+    id: creative
+    attributes:
+      label: Креатив (текст и/или ссылка на картинку 1200×400)
+      placeholder: "Заголовок, текст объявления, ссылка на изображение"
+    validations:
+      required: true
+  - type: input
+    id: contact
+    attributes:
+      label: Контакт для связи
+      placeholder: "Telegram @… / email"
+    validations:
+      required: true

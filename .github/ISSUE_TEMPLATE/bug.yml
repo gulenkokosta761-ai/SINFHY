@@ -1,0 +1,19 @@
+name: "🐛 Баг"
+description: "Что-то не работает"
+title: "[Bug] <кратко>"
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      placeholder: "Опишите проблему и шаги воспроизведения"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Система
+      options: ["Windows 10", "Windows 11", "Linux", "Другое"]
+    validations:
+      required: true
