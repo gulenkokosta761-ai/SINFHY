@@ -222,7 +222,7 @@ pub fn do_connect(app: &AppHandle) -> Result<(), String> {
     let cfg_path = store::config_dir().join("config.json");
     std::fs::write(&cfg_path, serde_json::to_string_pretty(&cfg).unwrap_or_default())
         .map_err(|e| e.to_string())?;
-    let mut child = coreman::spawn_core(&cfg_path)?;
+    let mut child = coreman::spawn_core(&cfg_path).map_err(|e| e.to_string())?;
     let up = coreman::wait_port(settings.mixed_port, &mut child, 50).map_err(|e| e.to_string())?;
     if !up {
         let _ = child.kill();

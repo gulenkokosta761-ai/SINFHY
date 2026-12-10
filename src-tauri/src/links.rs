@@ -156,6 +156,7 @@ impl ShareLink {
                 });
                 let t = tls_value(true, sni, "", alpn, false);
                 if !t.is_null() {
+                    let mut t = t;
                     if *insecure {
                         t["insecure"] = json!(true);
                     }
@@ -464,7 +465,7 @@ fn parse_ss(rest: &str) -> Result<(ShareLink, String), String> {
         )
     };
     let name = if name.is_empty() { format!("{host}:{port}") } else { name };
-    Ok((ShareLink::Shadowsocks { method, password, host, port }, name))
+    Ok((ShareLink::Shadowsocks { method, password, server: host, port }, name))
 }
 
 pub fn parse_subscription(text: &str) -> Vec<(ShareLink, String)> {

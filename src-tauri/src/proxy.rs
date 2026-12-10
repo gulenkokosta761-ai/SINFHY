@@ -9,11 +9,14 @@ mod imp {
     fn refresh() {
         #[cfg(windows)]
         unsafe {
-            use windows_sys::Win32::Networking::WinINet::{
-                InternetSetOptionW, INTERNET_OPTION_REFRESH, INTERNET_OPTION_SETTINGS_CHANGED,
-            };
-            InternetSetOptionW(std::ptr::null(), INTERNET_OPTION_SETTINGS_CHANGED, std::ptr::null(), 0);
-            InternetSetOptionW(std::ptr::null(), INTERNET_OPTION_REFRESH, std::ptr::null(), 0);
+            #[link(name = "wininet")]
+            extern "system" {
+                fn InternetSetOptionW(h: isize, opt: u32, buf: *mut core::ffi::c_void, len: u32) -> i32;
+            }
+            const INTERNET_OPTION_SETTINGS_CHANGED: u32 = 39;
+            const INTERNET_OPTION_REFRESH: u32 = 37;
+            InternetSetOptionW(0, INTERNET_OPTION_SETTINGS_CHANGED, std::ptr::null_mut(), 0);
+            InternetSetOptionW(0, INTERNET_OPTION_REFRESH, std::ptr::null_mut(), 0);
         }
     }
 
