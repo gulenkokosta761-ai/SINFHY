@@ -74,9 +74,13 @@ fn try_download_core(url: &str) -> Result<()> {
         let name = file.name().to_string();
         if name.ends_with("sing-box.exe") || name.ends_with("/sing-box") {
             let out = core_path();
+            if let Some(parent) = out.parent() {
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("не удалось создать папку {}", parent.display()))?;
+            }
             let mut buf = Vec::new();
             file.read_to_end(&mut buf)?;
-            std::fs::write(&out, &buf)?;
+            std::fs::write(&out, &buf).with_context(|| format!("не удалось записать {}", out.display()))?;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
