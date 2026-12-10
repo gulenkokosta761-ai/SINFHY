@@ -1,6 +1,6 @@
 [package]
 name = "sinfhy"
-version = "1.2.0"
+version = "1.2.1"
 description = "SINFHY — VPN-клиент на ядре sing-box"
 edition = "2021"
 
