@@ -210,13 +210,18 @@ const FREE_SOURCES: &[&str] = &[
     "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/vless.txt",
     "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/vmess.txt",
     "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/trojan.txt",
+    "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/ss.txt",
     "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity.txt",
     "https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/v2ray/all_sub.txt",
     "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/all/configs.txt",
+    "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/fast/configs.txt",
+    "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/protocols/happ.txt",
+    "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Subscriptions/Sub1.txt",
+    "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Subscriptions/Sub2.txt",
 ];
 
-const FREE_MAX_PARSED: usize = 500;
-const FREE_MAX_PINGED: usize = 150;
+const FREE_MAX_PARSED: usize = 2000;
+const FREE_MAX_PINGED: usize = 300;
 const FREE_PING_POOL: usize = 30;
 const FREE_PING_TIMEOUT_MS: u64 = 1500;
 
@@ -322,6 +327,42 @@ fn short_source(url: &str) -> String {
 }
 
 fn fetch_source_links(url: &str) -> Result<Vec<FreeEntry>, String> {
+    let body = match fetch_text(url) {
+        Ok(t) if !t.trim().is_empty() => t,
+        _ => {
+            let mirror = jsdelivr_mirror(url).ok_or_else(|| "источник недоступен".to_string())?;
+            fetch_text(&mirror).map_err(|e| format!("зеркало: {e}"))?
+        }
+    };
+    let mut out = Vec::new();
+    for line in body.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Ok((share, name)) = links::parse_link(line) {
+            out.push((line.to_string(), share, name));
+        }
+    }
+    if out.is_empty() {
+        let _ = try_parse_base64_body(&body, &mut out);
+    }
+    Ok(out)
+}
+
+fn jsdelivr_mirror(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://raw.githubusercontent.com/")?;
+    let mut parts = rest.splitn(4, '/');
+    let owner = parts.next()?;
+    let repo = parts.next()?;
+    let branch = parts.next()?;
+    let path = parts.next()?;
+    Some(format!(
+        "https://cdn.jsdelivr.net/gh/{owner}/{repo}@{branch}/{path}"
+    ))
+}
+
+fn fetch_text(url: &str) -> Result<String, String> {
     let client = reqwest::blocking::Client::builder()
         .user_agent("SINFHY/1.0")
         .timeout(Duration::from_secs(15))
@@ -335,7 +376,17 @@ fn fetch_source_links(url: &str) -> Result<Vec<FreeEntry>, String> {
         .map_err(|e| e.to_string())?
         .text()
         .map_err(|e| e.to_string())?;
-    let mut out = Vec::new();
+    Ok(text)
+}
+
+fn try_parse_base64_body(body: &str, out: &mut Vec<FreeEntry>) -> Result<(), String> {
+    use base64::Engine;
+    let cleaned: String = body.chars().filter(|c| !c.is_whitespace()).collect();
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(&cleaned)
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(&cleaned))
+        .map_err(|e| e.to_string())?;
+    let text = String::from_utf8(decoded).map_err(|e| e.to_string())?;
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() {
@@ -345,7 +396,7 @@ fn fetch_source_links(url: &str) -> Result<Vec<FreeEntry>, String> {
             out.push((line.to_string(), share, name));
         }
     }
-    Ok(out)
+    Ok(())
 }
 
 fn free_tcp_ping(host: &str, port: u16, timeout_ms: u64) -> Option<u32> {
@@ -482,7 +533,19 @@ pub fn do_connect(app: &AppHandle) -> Result<(), String> {
     std::fs::write(&cfg_path, serde_json::to_string_pretty(&cfg).unwrap_or_default())
         .map_err(|e| e.to_string())?;
     let mut child = coreman::spawn_core(&cfg_path).map_err(|e| e.to_string())?;
-    let up = coreman::wait_port(settings.mixed_port, &mut child, 50).map_err(|e| e.to_string())?;
+    let up = match coreman::wait_port(settings.mixed_port, &mut child, 50) {
+        Ok(up) => up,
+        Err(e) => {
+            let tail = coreman::core_log_tail(5);
+            let _ = child.kill();
+            let detail = if tail.is_empty() {
+                String::new()
+            } else {
+                format!("\nЛог ядра:\n{tail}")
+            };
+            return Err(format!("{e}{detail}"));
+        }
+    };
     if !up {
         let _ = child.kill();
         return Err("ядро не открыло порт — проверьте сервер".into());
@@ -710,4 +773,30 @@ pub fn save_settings(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jsdelivr_mirror_shape() {
+        assert_eq!(
+            jsdelivr_mirror("https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/vless.txt").unwrap(),
+            "https://cdn.jsdelivr.net/gh/SoliSpirit/v2ray-configs@main/Protocols/vless.txt"
+        );
+        assert!(jsdelivr_mirror("https://example.com/x.txt").is_none());
+    }
+
+    #[test]
+    #[ignore]
+    fn live_sources_parse_many() {
+        for url in FREE_SOURCES {
+            if let Ok(list) = fetch_source_links(url) {
+                println!("{}: {} ссылок", url, list.len());
+                if list.len() > 50 { return; }
+            }
+        }
+        panic!("ни один источник не отдал больше 50 ссылок");
+    }
 }

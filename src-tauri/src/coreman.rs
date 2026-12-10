@@ -43,14 +43,31 @@ pub fn download_core() -> Result<()> {
         return Err(anyhow!("автозагрузка ядра под linux не поддерживается"));
     }
     let slug = platform_slug();
-    let url = format!(
-        "https://github.com/SagerNet/sing-box/releases/download/v{}/sing-box-{}-{}.zip",
-        CORE_VERSION, CORE_VERSION, slug
-    );
-    let bytes = reqwest::blocking::get(&url)
-        .context("не удалось скачать ядро sing-box")?
+    let path = format!("SagerNet/sing-box/releases/download/v{}/sing-box-{}-{}.zip", CORE_VERSION, CORE_VERSION, slug);
+    let mirrors = [
+        format!("https://github.com/{path}"),
+        format!("https://gh-proxy.com/https://github.com/{path}"),
+        format!("https://ghfast.top/https://github.com/{path}"),
+        format!("https://ghproxy.net/https://github.com/{path}"),
+    ];
+    let mut last_err = String::from("нет доступных зеркал");
+    for url in &mirrors {
+        match try_download_core(url) {
+            Ok(()) => return Ok(()),
+            Err(e) => last_err = format!("{url}: {e}"),
+        }
+    }
+    Err(anyhow!("не удалось скачать ядро sing-box. Попробуйте VPN/другую сеть или скачайте вручную с https://github.com/SagerNet/sing-box/releases (файл sing-box-{}-{}.zip) и положите в папку приложения. Последняя ошибка: {}", CORE_VERSION, slug, last_err))
+}
+
+fn try_download_core(url: &str) -> Result<()> {
+    let bytes = reqwest::blocking::get(url)
+        .context("нет соединения")?
         .error_for_status()?
         .bytes()?;
+    if bytes.len() < 4 || &bytes[..4] != b"PK\x03\x04" {
+        anyhow::bail!("зеркало вернуло не ZIP-архив");
+    }
     let mut archive = zip::ZipArchive::new(Cursor::new(&bytes[..]))?;
     for i in 0..archive.len() {
         let mut file = archive.by_index(i)?;
@@ -83,19 +100,37 @@ pub fn build_config(outbound: &Value, mixed_port: u16) -> Value {
     })
 }
 
+pub fn core_log_path() -> PathBuf {
+    store::config_dir().join("core.log")
+}
+
 pub fn spawn_core(config_path: &PathBuf) -> Result<Child> {
     let mut cmd = Command::new(core_path());
     cmd.arg("run")
         .arg("-c")
         .arg(config_path)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdout(Stdio::null());
+    let log = std::fs::File::create(core_log_path())
+        .map(|f| Stdio::from(f))
+        .unwrap_or(Stdio::null());
+    cmd.stderr(log);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
     cmd.spawn().context("не удалось запустить ядро sing-box")
+}
+
+pub fn core_log_tail(max_lines: usize) -> String {
+    match std::fs::read_to_string(core_log_path()) {
+        Ok(text) => {
+            let lines: Vec<&str> = text.lines().collect();
+            let start = lines.len().saturating_sub(max_lines);
+            lines[start..].join("\n")
+        }
+        Err(_) => String::new(),
+    }
 }
 
 pub fn wait_port(port: u16, child: &mut Child, attempts: usize) -> Result<bool> {
