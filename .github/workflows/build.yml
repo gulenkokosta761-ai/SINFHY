@@ -21,10 +21,8 @@ jobs:
       - name: Install tauri-cli (prebuilt)
         shell: pwsh
         run: |
-          $rel = Invoke-RestMethod https://api.github.com/repos/tauri-apps/tauri-cli/releases/latest
-          $asset = $rel.assets | Where-Object { $_.name -eq "cargo-tauri-x86_64-pc-windows-msvc.zip" } | Select-Object -First 1
-          if (-not $asset) { Write-Error "prebuilt tauri-cli asset not found"; exit 1 }
-          Invoke-WebRequest $asset.browser_download_url -Out cargo-tauri.zip
+          $ver = "tauri-cli-v2.13.0"
+          Invoke-WebRequest "https://github.com/tauri-apps/tauri/releases/download/$ver/cargo-tauri-x86_64-pc-windows-msvc.zip" -Out cargo-tauri.zip
           New-Item -ItemType Directory -Force "$env:USERPROFILE\bin" | Out-Null
           Expand-Archive cargo-tauri.zip -DestinationPath "$env:USERPROFILE\bin" -Force
           Add-Content $env:GITHUB_PATH "$env:USERPROFILE\bin"
