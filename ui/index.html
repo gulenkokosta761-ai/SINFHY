@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SINFHY</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"><span class="logo-mark"></span>SINFHY</div>
+    <button id="btn-settings" class="icon-btn" title="Настройки">⚙</button>
+  </header>
+
+  <section class="hero">
+    <button id="btn-power" class="power" aria-label="Подключить"><span class="power-icon"></span></button>
+    <div id="status-text" class="status">Отключено</div>
+    <div id="active-server" class="active-server">Сервер не выбран</div>
+    <div class="traffic">
+      <div><span class="t-label">↑</span><span id="t-up">0 B/s</span></div>
+      <div><span class="t-label">↓</span><span id="t-down">0 B/s</span></div>
+      <div><span class="t-label">Сессия</span><span id="t-total">0 B</span></div>
+    </div>
+  </section>
+
+  <section class="list-head">
+    <span>Серверы <b id="srv-count"></b></span>
+    <button id="btn-ping-all" class="text-btn">Проверить пинг</button>
+  </section>
+
+  <main id="server-list" class="server-list"></main>
+
+  <footer>
+    <button id="btn-add-link" class="foot-btn">+ Ссылка</button>
+    <button id="btn-add-sub" class="foot-btn primary">+ Подписка</button>
+  </footer>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head"><span id="modal-title">Добавить</span><button id="modal-close" class="icon-btn">✕</button></div>
+    <input id="modal-input" type="text" spellcheck="false" placeholder="">
+    <div id="modal-error" class="modal-error"></div>
+    <button id="modal-ok" class="primary-btn">Добавить</button>
+  </div>
+</div>
+
+<div id="settings" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head"><span>Настройки</span><button id="settings-close" class="icon-btn">✕</button></div>
+    <label class="field"><span>Порт локального прокси (HTTP/SOCKS)</span><input id="set-port" type="number" min="1024" max="65535"></label>
+    <label class="field row"><input id="set-auto" type="checkbox"><span>Автоподключение при запуске</span></label>
+    <div class="hint">Ядро sing-box скачивается автоматически при первом подключении.</div>
+    <div id="settings-error" class="modal-error"></div>
+    <button id="settings-save" class="primary-btn">Сохранить</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
