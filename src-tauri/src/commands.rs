@@ -632,18 +632,37 @@ pub fn fetch_ads(state: S) -> Result<Value, String> {
         .text()
         .map_err(|e| e.to_string())?;
     let all: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let items: Vec<Value> = all
         .as_array()
         .map(|a| {
             a.iter()
-                .filter(|it| {
-                    optin.contains(&it["category"].as_str().unwrap_or("").to_string())
+                .filter(|it| optin.contains(&it["category"].as_str().unwrap_or("").to_string()))
+                .filter(|it| match it["paid_until"].as_str() {
+                    Some(ts) => chrono_like_parse(ts).map(|until| until >= now).unwrap_or(false),
+                    None => false,
                 })
                 .cloned()
                 .collect()
         })
         .unwrap_or_default();
     Ok(json!({"enabled": true, "items": items}))
+}
+
+fn chrono_like_parse(iso: &str) -> Option<u64> {
+    let date = iso.split('T').next()?;
+    let mut parts = date.split('-');
+    let y: f64 = parts.next()?.parse().ok()?;
+    let m: f64 = parts.next()?.parse().ok()?;
+    let d: f64 = parts.next()?.parse().ok()?;
+    let days = (y - 1970.0) * 365.2425 + (m - 1.0) * 30.44 + d - 1.5;
+    if days < 0.0 {
+        return None;
+    }
+    Some((days * 86400.0) as u64)
 }
 
 #[tauri::command]

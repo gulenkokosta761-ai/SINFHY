@@ -367,7 +367,18 @@ $("btn-power").addEventListener("click", async () => {
     try { await inv("disconnect"); } catch (e) { toast(String(e)); }
   } else {
     ring.classList.add("spin");
-    try { await inv("connect"); } catch (e) { toast(String(e).replace(/^Error:\s*/i, "")); }
+    $("status-text").textContent = "Подключение…";
+    $("status-text").className = "status";
+    try {
+      await inv("connect");
+    } catch (e) {
+      const msg = String(e).replace(/^Error:\s*/i, "");
+      $("status-text").textContent = "Ошибка: " + msg;
+      $("status-text").className = "status";
+      ring.classList.remove("spin");
+      toast(msg);
+      return;
+    }
     ring.classList.remove("spin");
   }
   refresh();

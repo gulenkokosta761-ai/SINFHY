@@ -75,7 +75,7 @@ pub fn build_config(outbound: &Value, mixed_port: u16) -> Value {
     let tag = outbound["tag"].as_str().unwrap_or("proxy").to_string();
     json!({
         "log": {"level": "warn", "timestamp": true},
-        "dns": {"servers": ["1.1.1.1", "8.8.8.8"]},
+        "dns": {"servers": [{"tag": "remote", "address": "1.1.1.1"}, {"tag": "local", "address": "local"}]},
         "inbounds": [{"type": "mixed", "tag": "mixed-in", "listen": "127.0.0.1", "listen_port": mixed_port}],
         "outbounds": [outbound.clone(), {"type": "direct", "tag": "direct"}],
         "route": {"final": tag, "auto_detect_interface": true},
