@@ -10,6 +10,18 @@ use std::time::Instant;
 pub struct Settings {
     pub mixed_port: u16,
     pub auto_connect: bool,
+    #[serde(default = "default_theme")]
+    pub theme: String,
+    #[serde(default = "default_true")]
+    pub auto_free: bool,
+}
+
+fn default_theme() -> String {
+    "dark".into()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -17,6 +29,8 @@ impl Default for Settings {
         Self {
             mixed_port: 2080,
             auto_connect: false,
+            theme: default_theme(),
+            auto_free: true,
         }
     }
 }

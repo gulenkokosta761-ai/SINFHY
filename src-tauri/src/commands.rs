@@ -78,25 +78,60 @@ pub fn add_subscription(url: String, state: S) -> Result<usize, String> {
 }
 
 #[tauri::command]
-pub fn add_link(link: String, state: S) -> Result<(), String> {
+pub fn add_link(link: String, state: S) -> Result<bool, String> {
     let link = link.trim().to_string();
     if link.is_empty() {
         return Err("пустая ссылка".into());
     }
     let (share, name) = links::parse_link(&link)?;
     let mut inner = state.lock().unwrap();
-    push_server(&mut inner, share, name, None);
-    if inner.active_id.is_none() {
+    let added = push_server(&mut inner, share, name, None);
+    if added && inner.active_id.is_none() {
         inner.active_id = inner.servers.last().map(|s| s.id.clone());
     }
     store::save(&inner);
-    Ok(())
+    Ok(added)
 }
 
-fn push_server(inner: &mut Inner, link: links::ShareLink, name: String, source: Option<String>) {
+#[tauri::command]
+pub fn add_free_server(link: String, state: S) -> Result<bool, String> {
+    let link = link.trim().to_string();
+    if link.is_empty() {
+        return Err("пустая ссылка".into());
+    }
+    let (share, name) = links::parse_link(&link)?;
+    let mut inner = state.lock().unwrap();
+    let added = push_server(&mut inner, share, name, Some("free".into()));
+    if added && inner.active_id.is_none() {
+        inner.active_id = inner.servers.last().map(|s| s.id.clone());
+    }
+    store::save(&inner);
+    Ok(added)
+}
+
+fn fingerprint(outbound: &Value) -> String {
+    format!(
+        "{}|{}|{}|{}",
+        outbound["type"].as_str().unwrap_or(""),
+        outbound["server"].as_str().unwrap_or(""),
+        outbound["server_port"],
+        outbound["uuid"]
+            .as_str()
+            .or_else(|| outbound["password"].as_str())
+            .unwrap_or("")
+    )
+}
+
+fn push_server(inner: &mut Inner, link: links::ShareLink, name: String, source: Option<String>) -> bool {
     let (host, port) = link.host_port();
+    let outbound = link.to_outbound("pending");
+    let fp = fingerprint(&outbound);
+    if inner.servers.iter().any(|s| fingerprint(&s.outbound) == fp) {
+        return false;
+    }
     let tag = format!("proxy-{}", inner.servers.len());
-    let outbound = link.to_outbound(&tag);
+    let mut outbound = outbound;
+    outbound["tag"] = json!(tag);
     inner.servers.push(Server {
         id: format!("srv-{}", uuid::Uuid::new_v4().simple()),
         name: if name.is_empty() { format!("{host}:{port}") } else { name },
@@ -106,6 +141,142 @@ fn push_server(inner: &mut Inner, link: links::ShareLink, name: String, source: 
         source,
         outbound,
     });
+    true
+}
+
+const FREE_SOURCES: &[&str] = &[
+    "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/Splitted-By-Protocol/vless.txt",
+    "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/Splitted-By-Protocol/vmess.txt",
+    "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/vless.txt",
+    "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/trojan.txt",
+];
+
+const FREE_MAX_PARSED: usize = 400;
+const FREE_MAX_PINGED: usize = 120;
+const FREE_PING_POOL: usize = 25;
+const FREE_PING_TIMEOUT_MS: u64 = 1500;
+
+type FreeEntry = (String, links::ShareLink, String);
+
+#[tauri::command]
+pub fn free_search() -> Value {
+    let handles: Vec<_> = FREE_SOURCES
+        .iter()
+        .map(|url| {
+            let url = url.to_string();
+            std::thread::spawn(move || fetch_source_links(&url))
+        })
+        .collect();
+    let mut raw: Vec<FreeEntry> = Vec::new();
+    let mut sources_ok = 0;
+    for h in handles {
+        if let Ok(Ok(list)) = h.join() {
+            if !list.is_empty() {
+                sources_ok += 1;
+                raw.extend(list);
+            }
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    raw.retain(|(link, _, _)| seen.insert(link.clone()));
+    raw.truncate(FREE_MAX_PARSED);
+
+    let mut parsed: Vec<FreeEntry> = Vec::new();
+    let mut seen_fp = std::collections::HashSet::new();
+    for (link, share, name) in raw {
+        let outbound = share.to_outbound("x");
+        let fp = format!(
+            "{}|{}|{}|{}",
+            outbound["type"].as_str().unwrap_or(""),
+            outbound["server"].as_str().unwrap_or(""),
+            outbound["server_port"],
+            outbound["uuid"]
+                .as_str()
+                .or_else(|| outbound["password"].as_str())
+                .unwrap_or("")
+        );
+        if seen_fp.insert(fp) {
+            parsed.push((link, share, name));
+        }
+    }
+    let found = parsed.len();
+    parsed.truncate(FREE_MAX_PINGED);
+
+    let mut pings: Vec<Option<u32>> = vec![None; parsed.len()];
+    for chunk_start in (0..parsed.len()).step_by(FREE_PING_POOL) {
+        let chunk: Vec<(usize, String, u16)> = parsed
+            [chunk_start..(chunk_start + FREE_PING_POOL).min(parsed.len())]
+            .iter()
+            .enumerate()
+            .map(|(j, (_, share, _))| {
+                let (h, p) = share.host_port();
+                (chunk_start + j, h, p)
+            })
+            .collect();
+        let handles: Vec<_> = chunk
+            .into_iter()
+            .map(|(i, h, p)| {
+                std::thread::spawn(move || (i, free_tcp_ping(&h, p, FREE_PING_TIMEOUT_MS)))
+            })
+            .collect();
+        for h in handles {
+            if let Ok((i, ms)) = h.join() {
+                pings[i] = ms;
+            }
+        }
+    }
+
+    let servers: Vec<Value> = parsed
+        .iter()
+        .enumerate()
+        .map(|(i, (link, share, name))| {
+            let (host, port) = share.host_port();
+            json!({
+                "name": if name.is_empty() { format!("{host}:{port}") } else { name.clone() },
+                "protocol": share.protocol(),
+                "host": host,
+                "port": port,
+                "ping": pings[i],
+                "link": link,
+            })
+        })
+        .collect();
+    json!({ "sources_ok": sources_ok, "found": found, "servers": servers })
+}
+
+fn fetch_source_links(url: &str) -> Result<Vec<FreeEntry>, String> {
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("SINFHY/1.0")
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let text = client
+        .get(url)
+        .send()
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .text()
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Ok((share, name)) = links::parse_link(line) {
+            out.push((line.to_string(), share, name));
+        }
+    }
+    Ok(out)
+}
+
+fn free_tcp_ping(host: &str, port: u16, timeout_ms: u64) -> Option<u32> {
+    let addr: SocketAddr = format!("{host}:{port}").parse().ok()?;
+    let start = Instant::now();
+    TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms))
+        .is_ok()
+        .then(|| start.elapsed().as_millis() as u32)
 }
 
 #[tauri::command]
@@ -310,14 +481,26 @@ fn fetch_traffic_rate() -> Option<(u64, u64)> {
 }
 
 #[tauri::command]
-pub fn save_settings(app: AppHandle, mixed_port: u16, auto_connect: bool, state: S) -> Result<(), String> {
+pub fn save_settings(
+    app: AppHandle,
+    mixed_port: u16,
+    auto_connect: bool,
+    auto_free: bool,
+    theme: String,
+    state: S,
+) -> Result<(), String> {
     if !(1024..=65535).contains(&mixed_port) {
         return Err("порт должен быть в диапазоне 1024–65535".into());
+    }
+    if !["dark", "light", "ocean"].contains(&theme.as_str()) {
+        return Err("неизвестная тема".into());
     }
     let mut inner = state.lock().unwrap();
     let port_changed = inner.settings.mixed_port != mixed_port;
     inner.settings.mixed_port = mixed_port;
     inner.settings.auto_connect = auto_connect;
+    inner.settings.auto_free = auto_free;
+    inner.settings.theme = theme;
     store::save(&inner);
     drop(inner);
     if port_changed {

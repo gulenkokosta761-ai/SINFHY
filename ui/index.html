@@ -33,6 +33,7 @@
 
   <footer>
     <button id="btn-add-link" class="foot-btn">+ Ссылка</button>
+    <button id="btn-free" class="foot-btn free">⚡ Free VPN</button>
     <button id="btn-add-sub" class="foot-btn primary">+ Подписка</button>
   </footer>
 </div>
@@ -50,10 +51,27 @@
   <div class="modal-card">
     <div class="modal-head"><span>Настройки</span><button id="settings-close" class="icon-btn">✕</button></div>
     <label class="field"><span>Порт локального прокси (HTTP/SOCKS)</span><input id="set-port" type="number" min="1024" max="65535"></label>
+    <label class="field"><span>Тема</span>
+      <select id="set-theme">
+        <option value="dark">Тёмная</option>
+        <option value="light">Светлая</option>
+        <option value="ocean">Океан</option>
+      </select>
+    </label>
     <label class="field row"><input id="set-auto" type="checkbox"><span>Автоподключение при запуске</span></label>
+    <label class="field row"><input id="set-auto-free" type="checkbox"><span>Автопоиск бесплатных серверов, если список пуст</span></label>
     <div class="hint">Ядро sing-box скачивается автоматически при первом подключении.</div>
     <div id="settings-error" class="modal-error"></div>
     <button id="settings-save" class="primary-btn">Сохранить</button>
+  </div>
+</div>
+
+<div id="free" class="modal hidden">
+  <div class="modal-card free-card">
+    <div class="modal-head"><span>Бесплатные серверы</span><button id="free-close" class="icon-btn">✕</button></div>
+    <div id="free-status" class="hint">Ищу публичные серверы сообщества…</div>
+    <div id="free-list" class="free-list"></div>
+    <button id="free-top" class="primary-btn" disabled>Добавить топ-10 быстрых</button>
   </div>
 </div>
 

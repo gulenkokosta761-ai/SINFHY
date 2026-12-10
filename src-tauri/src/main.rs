@@ -17,6 +17,8 @@ fn main() {
             commands::get_state,
             commands::add_subscription,
             commands::add_link,
+            commands::add_free_server,
+            commands::free_search,
             commands::delete_server,
             commands::set_active,
             commands::ping_server,
