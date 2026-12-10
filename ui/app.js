@@ -352,6 +352,20 @@ $("btn-updates").addEventListener("click", async () => {
   }
 });
 
+$("btn-share").addEventListener("click", async () => {
+  const url = "https://github.com/gulenkokosta761-ai/SINFHY";
+  const text = `SINFHY — бесплатный VPN-клиент с открытым кодом: ${url}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Ссылка скопирована — отправьте друзьям");
+  } catch (e) {
+    try {
+      await window.__TAURI__.clipboardManager.writeText(text);
+      toast("Ссылка скопирована");
+    } catch (err) { toast(url); }
+  }
+});
+
 /* ── tos gate on init ─────────────────────── */
 async function gateTos() {
   if (state && !state.settings.tos_accepted) {
@@ -441,6 +455,27 @@ async function submitModal() {
 
 $("btn-add-link").addEventListener("click", () => openModal("link"));
 $("btn-add-sub").addEventListener("click", () => openModal("sub"));
+
+$("modal-paste").addEventListener("click", async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text && text.trim()) {
+      $("modal-input").value = text.trim();
+      $("modal-input").focus();
+    } else toast("Буфер обмена пуст");
+  } catch (e) { toast("Нет доступа к буферу обмена"); }
+});
+
+$("btn-random").addEventListener("click", async () => {
+  if (!state || !state.servers.length) { toast("Список серверов пуст — нажмите ⚡ Free"); return; }
+  const pool = state.servers.filter((s) => s.ping != null && s.ping < 9000);
+  const pick = (pool.length ? pool : state.servers)[Math.floor(Math.random() * (pool.length || state.servers.length))];
+  if (!pick) return;
+  await inv("set_active", { id: pick.id }).catch(() => {});
+  refresh();
+  toast("🎲 Случайный: " + (pick.name || pick.tag || pick.id));
+  if (!state.running) $("btn-power").click();
+});
 $("btn-free").addEventListener("click", openFree);
 $("free-close").addEventListener("click", () => $("free").classList.add("hidden"));
 $("modal-close").addEventListener("click", () => $("modal").classList.add("hidden"));
@@ -603,5 +638,8 @@ listen("core-status", (e) => {
   }
   if (state && state.settings.auto_free && !state.servers.length) {
     openFree();
+  }
+  if (state && state.servers.length && state.servers.some((s) => s.ping == null)) {
+    inv("ping_all").catch(() => {}).finally(refresh);
   }
 })();

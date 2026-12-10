@@ -16,5 +16,14 @@
     "image": "https://raw.githubusercontent.com/gulenkokosta761-ai/SINFHY/main/docs/img/banner2.png",
     "url": "https://github.com/gulenkokosta761-ai/SINFHY/blob/main/VIDEO_SCRIPT.md",
     "paid_until": "2027-12-31"
+  },
+  {
+    "id": "partners-free",
+    "category": "partners",
+    "title": "🎯 Первым 10 партнёрам — реклама бесплатно",
+    "text": "Ваш баннер в этой ленте на 2 недели за 0 ₽. Работает в первой версии SINFHY: заявка через issue с меткой ads.",
+    "image": "https://raw.githubusercontent.com/gulenkokosta761-ai/SINFHY/main/docs/img/banner3.png",
+    "url": "https://github.com/gulenkokosta761-ai/SINFHY/blob/main/ADS_OFFER.md",
+    "paid_until": "2027-12-31"
   }
 ]

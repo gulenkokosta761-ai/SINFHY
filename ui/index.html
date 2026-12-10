@@ -38,6 +38,7 @@
         <div class="sb-tools">
           <button id="btn-sort" class="chip" title="Сортировать по пингу">пинг</button>
           <button id="btn-ping-all" class="chip" title="Проверить все">⟳</button>
+          <button id="btn-random" class="chip" title="Случайный сервер">🎲</button>
         </div>
       </div>
       <input id="srv-search" type="text" placeholder="Поиск сервера…" spellcheck="false">
@@ -75,6 +76,7 @@
   <div class="modal-card">
     <div class="modal-head"><span id="modal-title">Добавить</span><button id="modal-close" class="icon-btn"><svg width="11" height="11" viewBox="0 0 84 84"><path fill="currentColor" d="M42,0C18.803,0,0,18.807,0,42c0,23.197,18.803,42,42,42c23.193,0,42-18.803,42-42C84,18.807,65.193,0,42,0z M50.643,42l15.303,15.302l-8.643,8.642L42.002,50.643L26.699,65.944l-8.641-8.642L33.359,42l-15.3-15.298l8.641-8.646L42,33.357l15.301-15.299l8.643,8.641L50.643,42z"/></svg></button></div>
     <input id="modal-input" type="text" spellcheck="false" placeholder="">
+    <div class="modal-row"><button id="modal-paste" class="chip">📋 Вставить из буфера</button></div>
     <div id="modal-error" class="modal-error"></div>
     <button id="modal-ok" class="primary-btn">Добавить</button>
   </div>
@@ -102,6 +104,7 @@
     <label class="field row"><input id="set-fastest" type="checkbox"><span>Автовыбор самого быстрого сервера</span></label>
     <div class="hint">Трафик за всё время: <b id="set-lifetime">—</b>. Файл настроек шифруется (DPAPI).</div>
     <button id="btn-updates" class="chip" style="align-self:flex-start">Проверить обновления</button>
+    <button id="btn-share" class="chip" style="align-self:flex-start">🔗 Поделиться SINFHY</button>
     <div id="updates-result" class="hint"></div>
     <div class="hint">Ядро sing-box скачивается автоматически при первом подключении.</div>
     <div id="settings-error" class="modal-error"></div>
